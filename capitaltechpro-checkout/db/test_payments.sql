@@ -17,6 +17,7 @@ begin
   if public.ct_reconcile_payment('102',oid,'pref-1','456','approved',7998,0,'BRL',t,false)<>'review_duplicate_payment' then raise exception 'second payment'; end if;
   if public.ct_reconcile_payment('101',oid,'pref-1','456','refunded',7998,7998,'BRL',t+interval '2 seconds',false)<>'refund' then raise exception 'refund'; end if;
   if (select stock from public.ct_products where id='ct-payment-fixture')<>4 then raise exception 'no auto restock'; end if;
+  if public.ct_order_status(oid,key_a)->>'status'<>'review' then raise exception 'other payment still exposed'; end if;
   b:=public.ct_reserve(gen_random_uuid(),'ct-payment-fixture',4); late_id:=(b->'order'->>'id')::uuid;
   if not public.ct_attach_preference(late_id,'pref-2','https://sandbox.mercadopago.com/test') then raise exception 'attach late'; end if;
   update public.ct_orders set created_at=clock_timestamp()-interval '1 hour',expires_at=clock_timestamp()-interval '1 minute' where id=late_id;

@@ -123,8 +123,15 @@ begin
   values(p_payment_id,p_order_id,p_preference_id,p_collector_id,p_status,p_amount_cents,p_refunded_cents,p_currency,p_updated_at,outcome)
   on conflict(id) do update set status=excluded.status,amount_cents=excluded.amount_cents,refunded_cents=excluded.refunded_cents,
     currency=excluded.currency,provider_updated_at=excluded.provider_updated_at,outcome=excluded.outcome,recorded_at=clock_timestamp();
+  -- Do not present a clean paid/refunded status if another payment is still financially exposed.
+  if exists (select 1 from public.ct_payments cp where cp.order_id=ord.id
+      and cp.id is distinct from coalesce(ord.primary_payment_id,p_payment_id)
+      and (cp.status in ('approved','in_mediation','charged_back') or cp.refunded_cents>0)
+      and cp.refunded_cents<cp.amount_cents and cp.status<>'refunded') then
+    update public.ct_orders set status='review' where id=ord.id;
+  end if;
   return outcome;
-end $$;
+end $;
 
 create or replace function public.ct_order_status(p_order_id uuid,p_request_id uuid)
 returns jsonb language sql stable security invoker set search_path = '' as $$
