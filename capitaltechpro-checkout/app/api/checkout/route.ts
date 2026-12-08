@@ -1,33 +1,44 @@
-import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getTestPreference } from "@/lib/mercadopago";
 import { testCheckoutConfigured, validCheckoutInput } from "@/lib/checkout";
-import { getProductById } from "@/data/products";
+import { databaseConfigured, reserveOrder, attachPreference } from "@/lib/database";
+import { validUuid, sandboxUrl } from "@/lib/order-input";
 export const runtime = "nodejs";
-
+const error = (message: string, status: number) => NextResponse.json({error:message},{status});
 export async function POST(req: NextRequest) {
-  if (!testCheckoutConfigured()) return NextResponse.json({ error: "Vendas indisponíveis. Checkout de teste desabilitado." }, { status: 503 });
+  if (!testCheckoutConfigured() || !databaseConfigured()) return error("Checkout de teste indisponível.",503);
   let input: unknown;
-  try { input = await req.json(); } catch { return NextResponse.json({ error: "JSON inválido." }, { status: 400 }); }
-  if (!validCheckoutInput(input)) return NextResponse.json({ error: "Produto e quantidade inteira válida são obrigatórios." }, { status: 400 });
-  const product = getProductById(input.productId);
-  if (!product || !product.demoOnly) return NextResponse.json({ error: "Produto de teste não encontrado." }, { status: 404 });
-  if (input.quantity > product.stock) return NextResponse.json({ error: "Quantidade acima do limite de demonstração." }, { status: 409 });
+  try { input = await req.json(); } catch { return error("JSON inválido.",400); }
+  if (!validCheckoutInput(input) || !("requestId" in input) || !validUuid(input.requestId)) return error("Produto, quantidade e identificador de tentativa inválidos.",400);
   try {
     const site = new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "");
     if (site.protocol !== "https:" || site.username || site.password || site.pathname !== "/" || site.search || site.hash) throw new Error("URL pública HTTPS obrigatória.");
     const base = site.origin;
-    const orderId = `test-${randomUUID()}`;
-    const preference = await getTestPreference().create({ body: {
-      items: [{ id: product.id, title: product.title, quantity: input.quantity, unit_price: product.price, currency_id: "BRL" }],
-      payment_methods: { installments: 12 },
-      back_urls: { success: `${base}/pedido/sucesso`, failure: `${base}/pedido/erro`, pending: `${base}/pedido/pendente` },
-      auto_return: "approved", external_reference: orderId
-    } });
-    const checkout = new URL(preference.sandbox_init_point ?? "");
-    if (checkout.protocol !== "https:" || !["sandbox.mercadopago.com.br","sandbox.mercadopago.com","www.mercadopago.com.br","www.mercadopago.com"].includes(checkout.hostname) || checkout.username || checkout.password) throw new Error("URL de teste inválida.");
-    return NextResponse.json({ init_point: checkout.href, orderId });
+    const result = await reserveOrder(input.requestId,input.productId,input.quantity);
+    if (result.code !== "created" && result.code !== "existing") {
+      if (result.code === "invalid") return error("Dados inválidos.",400);
+      if (result.code === "unavailable") return error("Produto de teste indisponível.",404);
+      if (result.code === "expired") return error("Reserva expirada. Inicie uma nova tentativa.",410);
+      return error(result.code === "stock" ? "Estoque de teste insuficiente." : "Identificador já utilizado.",409);
+    }
+    const order = result.order;
+    if (result.code === "existing") {
+      if (order.status === "checkout_ready" && order.checkout_url) return NextResponse.json({init_point:sandboxUrl(order.checkout_url),orderId:order.id,expiresAt:order.expires_at});
+      return error("Tentativa já registrada. Aguarde ou reinicie após expirar.",409);
+    }
+    // Only the caller that created the reservation can create a preference.
+    // On ambiguous provider failure, keep the reservation until expiry; never retry blindly.
+    const preference = await getTestPreference().create({body:{
+      items:[{id:order.product_id,title:order.title,quantity:order.quantity,unit_price:order.unit_price_cents/100,currency_id:"BRL"}],
+      payment_methods:{installments:12},
+      back_urls:{success:`${base}/pedido/sucesso`,failure:`${base}/pedido/erro`,pending:`${base}/pedido/pendente`},
+      auto_return:"approved",external_reference:order.id,expires:true,
+      expiration_date_from:order.created_at,expiration_date_to:order.expires_at
+    }});
+    const checkout = sandboxUrl(preference.sandbox_init_point);
+    if (!preference.id || !await attachPreference(order.id,preference.id,checkout)) throw new Error("Reserva não vinculada.");
+    return NextResponse.json({init_point:checkout,orderId:order.id,expiresAt:order.expires_at});
   } catch {
-    return NextResponse.json({ error: "Não foi possível iniciar o pagamento de teste." }, { status: 502 });
+    return error("Não foi possível iniciar ou recuperar o checkout de teste. A reserva pode permanecer até expirar.",502);
   }
 }

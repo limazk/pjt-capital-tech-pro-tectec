@@ -1,8 +1,8 @@
 # Capital Tech Pro
 
-Loja Next.js em preparação. O projeto anterior era apenas um pacote de integração Mercado Pago. Esta etapa adiciona estrutura independente e catálogo de demonstração. Não está liberada para vendas reais.
+Loja Next.js em preparação. Vendas reais bloqueadas. Etapa 1: base e checkout de teste. Etapa 2: banco Postgres/Supabase, reservas de estoque, idempotência e pedidos de teste.
 
-## Executar localmente
+## Executar
 Node.js 22.13+.
 ```bash
 cd capitaltechpro-checkout
@@ -12,17 +12,14 @@ npm run typecheck
 npm run build
 npm run dev
 ```
-Abra http://localhost:3000. Para hospedagem, use capitaltechpro-checkout como diretório raiz.
+Abra http://localhost:3000. Para hospedagem use capitaltechpro-checkout como raiz.
 
-## Checkout de teste
-Copie .env.local.example para .env.local. Use apenas token TEST- e habilite MP_TEST_CHECKOUT_ENABLED=true, com URL pública HTTPS de teste. O botão usa exclusivamente sandbox_init_point. A integração precisa ser verificada com credenciais e comprador de teste. Não há registro persistente de pedidos nem reserva real de estoque. O webhook valida HMAC, mas retorna 503 mesmo para assinatura válida até haver armazenamento; não configure notificações reais neste estágio. As páginas de retorno não afirmam pagamento confirmado.
+## Banco e checkout de teste
+Siga [db/README.md](db/README.md) para criar um banco isolado, aplicar o SQL e executar testes. Copie .env.local.example para .env.local. Somente use MP_ACCESS_TOKEN de teste TEST-, MP_TEST_CHECKOUT_ENABLED=true e URL HTTPS de homologação. Não use credenciais reais. O gateway sandbox ainda precisa ser homologado. O webhook da etapa 1 continua validando assinatura e retornando 503 até a etapa financeira; não configure notificações reais.
 
-## Pendências para produção
-- Confirmar preço, estoque, fotos e homologação do carregador LE-407 antes de ativar venda.
-- Implementar banco de pedidos, reserva/baixa de estoque transacional, expiração e idempotência.
-- Vincular pagamento obtido diretamente do Mercado Pago ao pedido, conferir valor/moeda/conta/status e persistir antes de responder 2xx; tratar estornos e eventos duplicados.
-- Adicionar painel administrativo autenticado, frete, políticas comerciais, atendimento e notificações.
-- Adicionar lockfile gerado por npm, verificar dependências, executar build e testes, testar integração sandbox e homologar publicação.
-- Só após homologação, desenvolver e revisar fluxo de produção separado. Não trocar apenas o token.
-
-Referência: https://www.mercadopago.com.br/developers/pt/docs/checkout-pro-preferences/payment-notifications
+## Pendências
+- Provisionar Supabase dedicado, aplicar SQL e rodar testes e advisors.
+- Confirmar homologação, estoque, preço e fotos do LE-407.
+- Implementar confirmação financeira idempotente, baixa definitiva, eventos duplicados, pagamentos tardios e estornos.
+- Implementar rate limiting, limpeza de pedidos, administração autenticada, frete, políticas, notificações.
+- Gerar lockfile e validar dependências, build e integração sandbox. Não trocar apenas o token para ir a produção.
