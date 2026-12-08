@@ -3,6 +3,7 @@ import { getTestPreference } from "@/lib/mercadopago";
 import { testCheckoutConfigured, validCheckoutInput } from "@/lib/checkout";
 import { databaseConfigured, reserveOrder, attachPreference } from "@/lib/database";
 import { validUuid, sandboxUrl } from "@/lib/order-input";
+import { reconciliationConfigured } from "@/lib/payment-provider";
 export const runtime = "nodejs";
 const error = (message: string, status: number) => NextResponse.json({error:message},{status});
 export async function POST(req: NextRequest) {
@@ -33,6 +34,7 @@ export async function POST(req: NextRequest) {
       payment_methods:{installments:12},
       back_urls:{success:`${base}/pedido/sucesso`,failure:`${base}/pedido/erro`,pending:`${base}/pedido/pendente`},
       auto_return:"approved",external_reference:order.id,expires:true,
+      ...(reconciliationConfigured()?{notification_url:`${base}/api/webhook?source_news=webhooks`}:{}),
       expiration_date_from:order.created_at,expiration_date_to:order.expires_at
     }});
     const checkout = sandboxUrl(preference.sandbox_init_point);

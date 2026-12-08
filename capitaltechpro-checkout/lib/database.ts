@@ -1,11 +1,11 @@
 // Server-side only: never import into a client component.
 export type InventoryItem = { id: string; title: string; price_cents: number; available: number };
-export type Order = { id: string; product_id: string; title: string; quantity: number; unit_price_cents: number; total_cents: number; expires_at: string; created_at: string; checkout_url: string | null; status: "reserved" | "checkout_ready" | "expired" };
+export type Order = { id: string; product_id: string; title: string; quantity: number; unit_price_cents: number; total_cents: number; expires_at: string; created_at: string; checkout_url: string | null; status: "reserved" | "checkout_ready" | "expired" | "paid" | "review" | "refunded" | "disputed" };
 type Reservation = { code: "created" | "existing"; order: Order } | { code: "invalid" | "conflict" | "expired" | "unavailable" | "stock" };
 export function databaseConfigured() {
   return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVER_KEY);
 }
-type RpcName = "ct_reserve" | "ct_attach_preference" | "ct_order_status" | "ct_inventory";
+type RpcName = "ct_reserve" | "ct_attach_preference" | "ct_order_status" | "ct_inventory" | "ct_reconcile_payment";
 async function rpc<T>(name: RpcName, body: Record<string, unknown>): Promise<T> {
   const key = process.env.SUPABASE_SERVER_KEY;
   const url = new URL(process.env.SUPABASE_URL ?? "");
@@ -29,4 +29,12 @@ export function orderStatus(orderId:string, requestId:string) {
 }
 export function inventory() {
   return rpc<InventoryItem[]>("ct_inventory",{});
+}
+
+export function reconcilePayment(payment: import("./payment-validation").VerifiedPayment) {
+  return rpc<string>("ct_reconcile_payment",{
+    p_payment_id:payment.paymentId,p_order_id:payment.orderId,p_preference_id:payment.preferenceId,
+    p_collector_id:payment.collectorId,p_status:payment.status,p_amount_cents:payment.amountCents,
+    p_refunded_cents:payment.refundedCents,p_currency:payment.currency,p_updated_at:payment.updatedAt,p_live_mode:payment.liveMode
+  });
 }

@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {verifyPayment,cents,numericId,merchantOrderId} from "../lib/payment-validation.ts";
+const order="d9428888-122b-4c26-8fa2-5cfaa551e222";
+const p={id:123,collector_id:456,live_mode:false,external_reference:order,order:{id:789},status:"approved",transaction_amount:39.99,transaction_amount_refunded:0,currency_id:"BRL",date_last_updated:"2026-12-08T12:00:00Z"};
+const m={id:789,collector:{id:456},external_reference:order,preference_id:"pref-123",payments:[{id:123}]};
+test("verified sandbox payment uses integer cents",()=>{const v=verifyPayment(p,m,"123","456");assert.equal(v.amountCents,3999);assert.equal(v.liveMode,false);assert.equal(v.preferenceId,"pref-123");});
+test("rejects live and missing mode",()=>{for(const live_mode of [true,undefined,null,"false"])assert.throws(()=>verifyPayment({...p,live_mode},m,"123","456"));});
+test("rejects wrong collector and references",()=>{assert.throws(()=>verifyPayment(p,m,"124","456"));assert.throws(()=>verifyPayment(p,m,"123","999"));for(const changes of [{external_reference:"wrong"},{id:999},{collector:{id:999}},{payments:[]},{preference_id:""}])assert.throws(()=>verifyPayment(p,{...m,...changes},"123","456"));});
+test("rejects malformed payment data",()=>{for(const changes of [{transaction_amount:39.999},{transaction_amount:-1},{transaction_amount_refunded:40},{transaction_amount_refunded:undefined},{date_last_updated:"bad"},{status:"unknown"},{currency_id:"brl"},{order:null}])assert.throws(()=>verifyPayment({...p,...changes},m,"123","456"));});
+test("money and ID helpers reject unsafe values",()=>{assert.equal(cents(0.1+0.2),30);for(const v of [NaN,Infinity,-1,1.001,"39.99"])assert.equal(cents(v),null);assert.equal(numericId(Number.MAX_SAFE_INTEGER+1),null);assert.equal(numericId("12345678901234567890"),"12345678901234567890");assert.throws(()=>merchantOrderId({}));});
