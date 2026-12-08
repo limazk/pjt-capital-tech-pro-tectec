@@ -23,3 +23,6 @@ Siga [db/README.md](db/README.md) para criar um banco isolado, aplicar o SQL e e
 - Homologar conciliação sandbox, implementar auditoria imutável, rotina periódica de recuperação e resolução administrativa de pagamentos em revisão.
 - Implementar rate limiting, limpeza de pedidos, administração autenticada, frete, políticas, notificações.
 - Gerar lockfile e validar dependências, build e integração sandbox. Não trocar apenas o token para ir a produção.
+
+## Administração sandbox
+Etapa 4: [configuração e limites do painel /admin](db/ADMIN.md). Aplicar 003 após 001 e 002. Vendas reais permanecem bloqueadas.
