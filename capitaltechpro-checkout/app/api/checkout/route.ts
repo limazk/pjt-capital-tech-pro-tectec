@@ -1,76 +1,33 @@
+import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { mpPreference } from "@/lib/mercadopago";
+import { getTestPreference } from "@/lib/mercadopago";
+import { testCheckoutConfigured, validCheckoutInput } from "@/lib/checkout";
 import { getProductById } from "@/data/products";
-
-// URL pública do seu site (produção). Configure em .env.local
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
+  if (!testCheckoutConfigured()) return NextResponse.json({ error: "Vendas indisponíveis. Checkout de teste desabilitado." }, { status: 503 });
+  let input: unknown;
+  try { input = await req.json(); } catch { return NextResponse.json({ error: "JSON inválido." }, { status: 400 }); }
+  if (!validCheckoutInput(input)) return NextResponse.json({ error: "Produto e quantidade inteira válida são obrigatórios." }, { status: 400 });
+  const product = getProductById(input.productId);
+  if (!product || !product.demoOnly) return NextResponse.json({ error: "Produto de teste não encontrado." }, { status: 404 });
+  if (input.quantity > product.stock) return NextResponse.json({ error: "Quantidade acima do limite de demonstração." }, { status: 409 });
   try {
-    const { productId, quantity } = await req.json();
-
-    if (!productId || !quantity || quantity < 1) {
-      return NextResponse.json(
-        { error: "productId e quantity são obrigatórios." },
-        { status: 400 }
-      );
-    }
-
-    const product = getProductById(productId);
-    if (!product) {
-      return NextResponse.json(
-        { error: "Produto não encontrado." },
-        { status: 404 }
-      );
-    }
-    if (product.stock < quantity) {
-      return NextResponse.json(
-        { error: "Estoque insuficiente." },
-        { status: 400 }
-      );
-    }
-
-    // ID interno do pedido — troque por um registro real no seu banco
-    // (crie o pedido como "pendente" ANTES de redirecionar o cliente).
-    const orderId = `${productId}-${Date.now()}`;
-
-    const preference = await mpPreference.create({
-      body: {
-        items: [
-          {
-            id: product.id,
-            title: product.title,
-            quantity,
-            unit_price: product.price,
-            currency_id: "BRL",
-          },
-        ],
-        payment_methods: {
-          // Deixa o parcelamento liberado (o teto de parcelas é definido
-          // nas configurações da sua conta Mercado Pago, normalmente até 12x).
-          installments: 12,
-          default_installments: 1,
-        },
-        back_urls: {
-          success: `${BASE_URL}/pedido/sucesso`,
-          failure: `${BASE_URL}/pedido/erro`,
-          pending: `${BASE_URL}/pedido/pendente`,
-        },
-        auto_return: "approved",
-        external_reference: orderId,
-        notification_url: `${BASE_URL}/api/webhook`,
-      },
-    });
-
-    return NextResponse.json({
-      init_point: preference.init_point, // URL de checkout para redirecionar o cliente
-      orderId,
-    });
-  } catch (err) {
-    console.error("Erro ao criar preferência Mercado Pago:", err);
-    return NextResponse.json(
-      { error: "Erro ao iniciar pagamento. Tente novamente." },
-      { status: 500 }
-    );
+    const site = new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "");
+    if (site.protocol !== "https:" || site.username || site.password || site.pathname !== "/" || site.search || site.hash) throw new Error("URL pública HTTPS obrigatória.");
+    const base = site.origin;
+    const orderId = `test-${randomUUID()}`;
+    const preference = await getTestPreference().create({ body: {
+      items: [{ id: product.id, title: product.title, quantity: input.quantity, unit_price: product.price, currency_id: "BRL" }],
+      payment_methods: { installments: 12 },
+      back_urls: { success: `${base}/pedido/sucesso`, failure: `${base}/pedido/erro`, pending: `${base}/pedido/pendente` },
+      auto_return: "approved", external_reference: orderId
+    } });
+    const checkout = new URL(preference.sandbox_init_point ?? "");
+    if (checkout.protocol !== "https:" || !["sandbox.mercadopago.com.br","sandbox.mercadopago.com","www.mercadopago.com.br","www.mercadopago.com"].includes(checkout.hostname) || checkout.username || checkout.password) throw new Error("URL de teste inválida.");
+    return NextResponse.json({ init_point: checkout.href, orderId });
+  } catch {
+    return NextResponse.json({ error: "Não foi possível iniciar o pagamento de teste." }, { status: 502 });
   }
 }
