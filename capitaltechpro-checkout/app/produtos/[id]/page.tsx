@@ -4,6 +4,7 @@ import {getCatalog} from "@/lib/storefront-server";
 import {money} from "@/lib/storefront";
 import AddToCart from "@/components/AddToCart";
 import ProductVisual from "@/components/ProductVisual";
+export async function generateMetadata({params}:{params:Promise<{id:string}>}){try{const {id}=await params;const c=await getCatalog();const p=c.items.find(x=>x.id===id);return {title:p?.title??"Produto",description:p?.description??"Catálogo em homologação",robots:{index:false,follow:false},openGraph:{title:p?.title??"Produto",description:p?.description??"Catálogo em homologação"}};}catch{return {title:"Produto",robots:{index:false,follow:false}};}}
 export const dynamic="force-dynamic";
 export default async function ProdutoPage({params}:{params:Promise<{id:string}>}){
  const {id}=await params;let catalog;try{catalog=await getCatalog();}catch{return <main className="p-8">Catálogo indisponível.</main>;}
