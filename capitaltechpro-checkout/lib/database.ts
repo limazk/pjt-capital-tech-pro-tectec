@@ -1,11 +1,11 @@
 // Server-side only: never import into a client component.
 export type InventoryItem = { id: string; title: string; description?: string; price_cents: number; available: number };
-export type Order = { id: string; product_id: string; title: string; quantity: number; unit_price_cents: number; total_cents: number; expires_at: string; created_at: string; checkout_url: string | null; status: "reserved" | "checkout_ready" | "expired" | "paid" | "review" | "refunded" | "disputed" };
-type Reservation = { code: "created" | "existing"; order: Order } | { code: "invalid" | "conflict" | "expired" | "unavailable" | "stock" };
+export type Order = { id: string; product_id: string; title: string; quantity: number; unit_price_cents: number; total_cents: number; expires_at: string; created_at: string; checkout_url: string | null; shipping_cents?: number; fulfillment?: "legacy" | "pickup" | "delivery"; status: "reserved" | "checkout_ready" | "expired" | "paid" | "review" | "refunded" | "disputed" };
+type Reservation = { code: "created" | "existing"; order: Order } | { code: "invalid" | "conflict" | "expired" | "unavailable" | "stock" | "price_changed" };
 export function databaseConfigured() {
   return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVER_KEY);
 }
-type RpcName = "ct_reserve" | "ct_attach_preference" | "ct_order_status" | "ct_inventory" | "ct_reconcile_payment" | "ct_admin_snapshot" | "ct_admin_product" | "ct_admin_note";
+type RpcName = "ct_reserve" | "ct_attach_preference" | "ct_order_status" | "ct_inventory" | "ct_reconcile_payment" | "ct_admin_snapshot" | "ct_admin_product" | "ct_admin_note" | "ct_reserve_delivery";
 async function rpc<T>(name: RpcName, body: Record<string, unknown>): Promise<T> {
   const key = process.env.SUPABASE_SERVER_KEY;
   const url = new URL(process.env.SUPABASE_URL ?? "");
@@ -47,4 +47,8 @@ export function adminProduct(actor:string,x:import("./admin-validation").Product
 }
 export function adminNote(actor:string,order:string,note:string){
  return rpc<string>("ct_admin_note",{p_actor:actor,p_order:order,p_note:note});
+}
+
+export function reserveDelivery(requestId:string,productId:string,quantity:number,priceCents:number,quote:import("./storefront").ShippingQuote){
+ return rpc<Reservation>("ct_reserve_delivery",{p_request_id:requestId,p_product_id:productId,p_quantity:quantity,p_price_cents:priceCents,p_fulfillment:quote.method,p_shipping_cents:quote.costCents,p_zone:quote.zone});
 }

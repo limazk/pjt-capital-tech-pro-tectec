@@ -131,7 +131,7 @@ begin
     update public.ct_orders set status='review' where id=ord.id;
   end if;
   return outcome;
-end $;
+end $$;
 
 create or replace function public.ct_order_status(p_order_id uuid,p_request_id uuid)
 returns jsonb language sql stable security invoker set search_path = '' as $$

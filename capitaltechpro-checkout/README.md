@@ -26,3 +26,6 @@ Siga [db/README.md](db/README.md) para criar um banco isolado, aplicar o SQL e e
 
 ## Administração sandbox
 Etapa 4: [configuração e limites do painel /admin](db/ADMIN.md). Aplicar 003 após 001 e 002. Vendas reais permanecem bloqueadas.
+
+## Experiência de compra
+Etapa 5: [carrinho, catálogo, frete e acompanhamento sandbox](db/STOREFRONT.md). Aplicar 004 após 001–003. Checkout separado por SKU; vendas reais bloqueadas.
