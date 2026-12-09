@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getTestPreference } from "@/lib/mercadopago";
 import { testCheckoutConfigured, validCheckoutInput } from "@/lib/checkout";
-import { databaseConfigured, reserveOrder, reserveDelivery, attachPreference } from "@/lib/database";
+import { databaseConfigured, reserveOrder, reserveMarketing, attachPreference } from "@/lib/database";
 import { validUuid, sandboxUrl } from "@/lib/order-input";
 import { reconciliationConfigured } from "@/lib/payment-provider";
 import { shippingQuote } from "@/lib/storefront-server";
+import {couponCode} from "@/lib/marketing";
 export const runtime = "nodejs";
 const error = (message: string, status: number) => NextResponse.json({error:message},{status});
 export async function POST(req: NextRequest) {
@@ -20,8 +21,13 @@ export async function POST(req: NextRequest) {
     const legacy=detail.fulfillment===undefined && process.env.CT_LEGACY_TEST_CHECKOUT==="true";
     const quote=legacy?null:shippingQuote(detail.fulfillment,detail.cep);
     if(!legacy&&(!quote||typeof detail.shippingCents!=="number"||detail.shippingCents!==quote.costCents||typeof detail.priceCents!=="number"||!Number.isSafeInteger(detail.priceCents)||detail.priceCents<1||detail.priceCents>100000000))return error("Preço ou frete inválido. Atualize a cotação.",409);
-    const result=legacy?await reserveOrder(input.requestId,input.productId,input.quantity):await reserveDelivery(input.requestId,input.productId,input.quantity,detail.priceCents as number,quote!);
+    const code=detail.couponCode==null||detail.couponCode===""?null:couponCode(detail.couponCode);
+    const discount=detail.discountUnitCents??0;
+    if((detail.couponCode&& !code)||typeof discount!=="number"||!Number.isSafeInteger(discount)||discount<0||(!code&&discount!==0)||(legacy&&code))return error("Cupom inválido.",400);
+    const session=process.env.CT_TEST_ANALYTICS_ENABLED==="true"&&validUuid(detail.marketingSession)?detail.marketingSession:null;
+    const result=legacy?await reserveOrder(input.requestId,input.productId,input.quantity):await reserveMarketing(input.requestId,input.productId,input.quantity,detail.priceCents as number,quote!,code,discount,session);
     if (result.code !== "created" && result.code !== "existing") {
+      if (result.code === "coupon_changed") return error("Cupom indisponível ou alterado. Atualize o desconto.",409);
       if (result.code === "price_changed") return error("Preço alterado. Atualize o carrinho.",409);
       if (result.code === "invalid") return error("Dados inválidos.",400);
       if (result.code === "unavailable") return error("Produto de teste indisponível.",404);
@@ -36,7 +42,7 @@ export async function POST(req: NextRequest) {
     // Only the caller that created the reservation can create a preference.
     // On ambiguous provider failure, keep the reservation until expiry; never retry blindly.
     const preference = await getTestPreference().create({body:{
-      items:[{id:order.product_id,title:order.title,quantity:order.quantity,unit_price:order.unit_price_cents/100,currency_id:"BRL"}],
+      items:[{id:order.product_id,title:order.title,quantity:order.quantity,unit_price:(order.unit_price_cents-(order.discount_unit_cents??0))/100,currency_id:"BRL"}],
       payment_methods:{installments:12},
       ...((order.shipping_cents??0)>0?{shipments:{cost:order.shipping_cents!/100,mode:"not_specified" as const}}:{}),
       back_urls:{success:`${base}/pedido/sucesso`,failure:`${base}/pedido/erro`,pending:`${base}/pedido/pendente`},
