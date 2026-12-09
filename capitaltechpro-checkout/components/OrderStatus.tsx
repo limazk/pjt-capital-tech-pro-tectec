@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useState} from "react";
+import Link from "next/link";
 const messages:Record<string,string>={
   paid:"Pagamento de teste confirmado pelo servidor. Nenhuma venda real realizada.",
   review:"Pagamento de teste em revisão manual. Não há autorização para entrega.",
@@ -26,5 +27,5 @@ export default function OrderStatus(){
     }
     void load(); return()=>controller.abort();
   },[attempt]);
-  return <div><p role="status" className="mt-4 text-sm text-slate-300">{message}</p><button type="button" className="mt-3 text-blue-400 underline" onClick={()=>setAttempt(n=>n+1)}>Atualizar status</button></div>;
+  return <div><p role="status" className="mt-4 text-sm text-slate-300">{message}</p><button type="button" className="mt-3 text-blue-400 underline" onClick={()=>setAttempt(n=>n+1)}>Atualizar status</button><Link href="/pedidos" className="ml-4 text-sm text-blue-400 underline">Meus pedidos</Link></div>;
 }

@@ -1,9 +1,12 @@
-import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import type {Metadata} from "next";
+import type {ReactNode} from "react";
 import Link from "next/link";
+import {CartProvider} from "@/components/CartProvider";
+import StoreNav from "@/components/StoreNav";
+import {whatsappLink} from "@/lib/storefront";
 import "./globals.css";
-
-export const metadata: Metadata = { title: "Capital Tech Pro", description: "Acessórios e tecnologia em Brasília. Catálogo em preparação." };
-export default function RootLayout({ children }: { children: ReactNode }) {
-  return <html lang="pt-BR"><body><header className="border-b border-slate-800"><nav className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-5"><Link href="/" className="text-xl font-bold">Capital Tech <span className="text-blue-400">Pro</span></Link><Link href="/produtos">Produtos</Link></nav></header>{children}<footer className="mx-auto max-w-6xl border-t border-slate-800 px-6 py-6 text-sm text-slate-400">Capital Tech Pro · Catálogo em preparação · Brasília, DF</footer></body></html>;
+export const metadata:Metadata={title:"Capital Tech Pro",description:"Acessórios e tecnologia em Brasília. Catálogo em preparação."};
+export default function RootLayout({children}:{children:ReactNode}){
+ const contact=whatsappLink(process.env.CT_WHATSAPP_NUMBER);
+ return <html lang="pt-BR"><body><CartProvider><div className="bg-slate-900 px-4 py-2 text-center text-xs text-amber-200">Ambiente de demonstração • Vendas reais bloqueadas</div><header className="border-b border-slate-800"><StoreNav/></header>{children}<footer className="mx-auto mt-8 flex max-w-6xl flex-wrap justify-between gap-4 border-t border-slate-800 px-5 py-8 text-sm text-slate-400"><div>Capital Tech Pro · Brasília, DF<br/>Catálogo em preparação</div><div className="flex flex-wrap gap-4"><Link href="/atendimento">Atendimento</Link><Link href="/pedidos">Acompanhar pedidos</Link>{contact&&<a href={contact} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">WhatsApp</a>}</div></footer></CartProvider></body></html>;
 }

@@ -1,13 +1,12 @@
 import {notFound} from "next/navigation";
-import {getProductById,formatPrice} from "@/data/products";
-import CheckoutButton from "@/components/CheckoutButton";
-import {testCheckoutConfigured} from "@/lib/checkout";
-import {databaseConfigured,inventory,type InventoryItem} from "@/lib/database";
+import Link from "next/link";
+import {getCatalog} from "@/lib/storefront-server";
+import {money} from "@/lib/storefront";
+import AddToCart from "@/components/AddToCart";
+import ProductVisual from "@/components/ProductVisual";
 export const dynamic="force-dynamic";
 export default async function ProdutoPage({params}:{params:Promise<{id:string}>}){
- const {id}=await params;let item:InventoryItem|undefined;let online=false;
- if(databaseConfigured()){try{item=(await inventory()).find(p=>p.id===id);online=true;}catch{return <main className="px-6 py-16">Catálogo temporariamente indisponível.</main>;}}
- else{const p=getProductById(id);if(p)item={id:p.id,title:p.title,description:p.description,price_cents:Math.round(p.price*100),available:0};}
- if(!item)return notFound();
- return <main className="mx-auto max-w-3xl px-6 py-16"><h1 className="text-3xl font-bold">{item.title}</h1><p className="mt-4 text-slate-300">{item.description}</p><p className="mt-6 text-3xl font-bold text-blue-400">{formatPrice(item.price_cents/100)}</p><p className="mt-2 text-sm text-slate-400">Disponíveis para simulação: {item.available}. Vendas reais bloqueadas.</p><div className="mt-8 max-w-xs">{online&&item.available>0&&testCheckoutConfigured()?<CheckoutButton productId={item.id} available={item.available}/>:<p className="rounded-lg border border-slate-700 p-3 text-slate-300">Compra indisponível no momento.</p>}</div></main>;
+ const {id}=await params;let catalog;try{catalog=await getCatalog();}catch{return <main className="p-8">Catálogo indisponível.</main>;}
+ const p=catalog.items.find(x=>x.id===id);if(!p)return notFound();
+ return <main className="mx-auto max-w-5xl px-5 py-12"><Link href="/produtos" className="text-sm text-blue-400">Voltar ao catálogo</Link><div className="mt-6 grid gap-8 md:grid-cols-2"><ProductVisual id={p.id}/><div><p className="text-xs font-semibold text-amber-300">PRODUTO EM HOMOLOGAÇÃO</p><h1 className="mt-3 text-3xl font-bold">{p.title}</h1><p className="mt-4 text-slate-300">{p.description}</p><p className="mt-6 text-4xl font-bold">{money(p.price_cents)}</p><p className="mt-3 text-sm text-slate-400">{p.preview?"Preço histórico; estoque não confirmado.":p.available+" unidades disponíveis para simulação."}</p><AddToCart id={p.id} available={p.available} preview={p.preview}/><p className="mt-4 text-xs text-slate-400">Especificações, disponibilidade comercial e homologação sujeitas a conferência. Não realizamos vendas reais nesta versão.</p></div></div></main>;
 }
