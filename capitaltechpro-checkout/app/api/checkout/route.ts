@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getTestPreference } from "@/lib/mercadopago";
 import { testCheckoutConfigured, validCheckoutInput } from "@/lib/checkout";
-import { databaseConfigured, reserveOrder, attachPreference } from "@/lib/database";
+import { databaseConfigured, reserveOrder, reserveDelivery, attachPreference } from "@/lib/database";
 import { validUuid, sandboxUrl } from "@/lib/order-input";
 import { reconciliationConfigured } from "@/lib/payment-provider";
+import { shippingQuote } from "@/lib/storefront-server";
 export const runtime = "nodejs";
 const error = (message: string, status: number) => NextResponse.json({error:message},{status});
 export async function POST(req: NextRequest) {
@@ -15,8 +16,13 @@ export async function POST(req: NextRequest) {
     const site = new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "");
     if (site.protocol !== "https:" || site.username || site.password || site.pathname !== "/" || site.search || site.hash) throw new Error("URL pública HTTPS obrigatória.");
     const base = site.origin;
-    const result = await reserveOrder(input.requestId,input.productId,input.quantity);
+    const detail=input as Record<string,unknown>;
+    const legacy=detail.fulfillment===undefined && process.env.CT_LEGACY_TEST_CHECKOUT==="true";
+    const quote=legacy?null:shippingQuote(detail.fulfillment,detail.cep);
+    if(!legacy&&(!quote||typeof detail.shippingCents!=="number"||detail.shippingCents!==quote.costCents||typeof detail.priceCents!=="number"||!Number.isSafeInteger(detail.priceCents)||detail.priceCents<1||detail.priceCents>100000000))return error("Preço ou frete inválido. Atualize a cotação.",409);
+    const result=legacy?await reserveOrder(input.requestId,input.productId,input.quantity):await reserveDelivery(input.requestId,input.productId,input.quantity,detail.priceCents as number,quote!);
     if (result.code !== "created" && result.code !== "existing") {
+      if (result.code === "price_changed") return error("Preço alterado. Atualize o carrinho.",409);
       if (result.code === "invalid") return error("Dados inválidos.",400);
       if (result.code === "unavailable") return error("Produto de teste indisponível.",404);
       if (result.code === "expired") return error("Reserva expirada. Inicie uma nova tentativa.",410);
@@ -32,6 +38,7 @@ export async function POST(req: NextRequest) {
     const preference = await getTestPreference().create({body:{
       items:[{id:order.product_id,title:order.title,quantity:order.quantity,unit_price:order.unit_price_cents/100,currency_id:"BRL"}],
       payment_methods:{installments:12},
+      ...((order.shipping_cents??0)>0?{shipments:{cost:order.shipping_cents!/100,mode:"not_specified" as const}}:{}),
       back_urls:{success:`${base}/pedido/sucesso`,failure:`${base}/pedido/erro`,pending:`${base}/pedido/pendente`},
       auto_return:"approved",external_reference:order.id,expires:true,
       ...(reconciliationConfigured()?{notification_url:`${base}/api/webhook?source_news=webhooks`}:{}),

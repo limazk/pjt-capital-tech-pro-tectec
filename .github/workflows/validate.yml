@@ -46,7 +46,9 @@ jobs:
       - run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/001_inventory_orders.sql
       - run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/002_payment_reconciliation.sql
       - run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/003_admin.sql
+      - run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/004_storefront.sql
       - run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/test_inventory.sql
       - run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/test_payments.sql
       - run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/test_admin.sql
+      - run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/test_storefront.sql
       - run: bash db/test_concurrency.sh

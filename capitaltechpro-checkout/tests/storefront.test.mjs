@@ -1,0 +1,9 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {parseCart,addLine,normalizeCep,parseShippingRules,quoteShipping,whatsappLink} from "../lib/storefront.ts";
+test("cart accepts unique valid SKUs and integer quantities",()=>{assert.deepEqual(parseCart([{id:"a",quantity:2},{id:"a",quantity:3},{id:"../b",quantity:1},{id:"b",quantity:21},{id:"c",quantity:1.5}]),[{id:"a",quantity:2}]);});
+test("cart quantity capped by availability and 20",()=>{assert.deepEqual(addLine([{id:"a",quantity:2}],"a",5,6),[{id:"a",quantity:6}]);assert.deepEqual(addLine([],"b",30,100),[{id:"b",quantity:20}]);assert.deepEqual(addLine([],"a",1,0),[]);});
+test("CEP normalized",()=>{assert.equal(normalizeCep("73000-000"),"73000000");for(const x of ["7300000","abc73000000","73000 000",null])assert.equal(normalizeCep(x),null);});
+test("most specific valid zone wins and unconfigured fails closed",()=>{const rules=parseShippingRules(JSON.stringify([{prefix:"7",costCents:1000,minDays:1,maxDays:3},{prefix:"730",costCents:500,minDays:0,maxDays:2}]));assert.equal(quoteShipping("delivery","73000-000",rules,false).costCents,500);assert.equal(quoteShipping("delivery","10000000",rules,false),null);assert.equal(quoteShipping("pickup",null,rules,false),null);assert.equal(quoteShipping("pickup",null,rules,true).costCents,0);});
+test("invalid tariff configuration fails closed",()=>{for(const x of ["bad","{}",'[{"prefix":"7","costCents":-1,"minDays":0,"maxDays":1}]','[{"prefix":"7","costCents":1,"minDays":2,"maxDays":1}]'])assert.deepEqual(parseShippingRules(x),[]);});
+test("WhatsApp requires Brazilian number shape",()=>{assert.equal(whatsappLink(undefined),null);assert.equal(whatsappLink("https://evil"),null);assert.ok(whatsappLink("5561999999999").startsWith("https://wa.me/5561999999999?"));});
