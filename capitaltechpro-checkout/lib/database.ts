@@ -60,6 +60,6 @@ export function reserveMarketing(requestId:string,id:string,quantity:number,pric
 export function campaignEvent(session:string,source:string,campaign:string,event:string){return rpc<boolean>("ct_campaign_event",{p_session:session,p_source:source,p_campaign:campaign,p_event:event});}
 export function marketingReport(){return rpc<{source:string;campaign:string;visits:number;carts:number;checkouts:number;paid:number}[]>("ct_marketing_report",{});}
 export function adminCoupons(){return rpc<Record<string,unknown>[]>("ct_admin_coupons",{});}
-export function adminCoupon(x:{code:string;percent:number;product:string|null;days:number;max:number;active:boolean;pause:boolean}){
- return rpc<string>("ct_admin_coupon",{p_code:x.code,p_percent:x.percent,p_product:x.product,p_days:x.days,p_max:x.max,p_active:x.active,p_pause:x.pause});
+export function adminCoupon(actor:string,x:{code:string;percent:number;product:string|null;days:number;max:number;active:boolean;pause:boolean}){
+ return rpc<string>("ct_admin_coupon",{p_actor:actor,p_code:x.code,p_percent:x.percent,p_product:x.product,p_days:x.days,p_max:x.max,p_active:x.active,p_pause:x.pause});
 }

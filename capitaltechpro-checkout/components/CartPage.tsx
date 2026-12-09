@@ -12,7 +12,14 @@ export default function CartPage(){
  const [items,setItems]=useState<StoreProduct[]>([]),[online,setOnline]=useState(false),[enabled,setEnabled]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[revision,setRevision]=useState(0);
  const [couponInputs,setCouponInputs]=useState<Record<string,string>>({}),[coupons,setCoupons]=useState<Record<string,CouponQuote>>({}),[couponBusy,setCouponBusy]=useState(false);
  const [savedAttempt,setSavedAttempt]=useState<string|null>(null);
- useEffect(()=>{try{setSavedAttempt(readAttempt(sessionStorage)?.fingerprint??null);}catch{}},[]);
+ useEffect(()=>{try{
+ const saved=readAttempt(sessionStorage)?.fingerprint??null;setSavedAttempt(saved);
+ if(saved){const parts=JSON.parse(saved);
+ if(Array.isArray(parts)&&parts.length===8&&typeof parts[0]==="string"&&couponCode(parts[6])===parts[6]&&Number.isSafeInteger(parts[7])&&parts[7]>0&&parts[7]<parts[2]){
+  // Restore only the original attempt's coupon. It is still checked against the stored order.
+  setCouponInputs(v=>({...v,[parts[0]]:parts[6]}));setCoupons(v=>({...v,[parts[0]]:{code:parts[6],percentOff:0,discountUnitCents:parts[7]}}));
+ }}
+ }catch{}},[]);
  const [method,setMethod]=useState<"pickup"|"delivery">("delivery"),[cep,setCep]=useState(""),[quote,setQuote]=useState<ShippingQuote|null>(null),[quoting,setQuoting]=useState(false),[busy,setBusy]=useState(false);const pending=useRef(false),quoteVersion=useRef(0);
  useEffect(()=>{const ctl=new AbortController();setLoading(true);setEnabled(false);setError("");void(async()=>{try{const res=await fetch("/api/catalogo",{cache:"no-store",signal:ctl.signal});if(!res.ok)throw Error("Catálogo indisponível.");const data=await res.json();if(!ctl.signal.aborted){setItems(data.items);setOnline(data.online===true);setEnabled(data.checkoutEnabled===true);}}catch(e){if(!ctl.signal.aborted)setError(e instanceof Error?e.message:"Falha ao atualizar.");}finally{if(!ctl.signal.aborted)setLoading(false);}})();return()=>ctl.abort();},[revision]);
  const rows=lines.map(line=>({...line,product:items.find(p=>p.id===line.id)})),subtotal=rows.reduce((sum,x)=>sum+(x.product?.price_cents??0)*x.quantity,0);

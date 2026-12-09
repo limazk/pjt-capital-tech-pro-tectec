@@ -9,3 +9,5 @@ CT_TEST_ANALYTICS_ENABLED=false por padrão. Se habilitado em ambiente HTTPS de 
 Testes: npm test, npm run typecheck, npm run build, scripts SQL 001–005 incluindo test_marketing.sql. Validar concorrência de cupom, fluxo com e sem desconto, valor do pagamento, consentimento e exclusão, acesso admin, SEO, navegador mobile e UTM em ambiente dedicado. Verificar bloqueio comercial antes de publicar.
 
 Referências oficiais: https://nextjs.org/docs/app/api-reference/file-conventions/metadata/robots e https://ads.tiktok.com/resources/help/article/about-tiktok-pixel-consent-mode
+
+Criação e pausa de cupons são registradas na auditoria administrativa com o UUID do administrador. Se houver interrupção após reservar um cupom, a seleção anterior é restaurada da tentativa da sessão; o servidor confere a reserva original, não o armazenamento do navegador. Mudanças de preço ou frete durante uma tentativa ambígua ainda podem exigir revisão manual.

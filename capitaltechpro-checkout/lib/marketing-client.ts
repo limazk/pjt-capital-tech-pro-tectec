@@ -10,8 +10,12 @@ async function send(s:ConsentSession,event:"visit"|"cart"|"forget"){
  if(!r.ok)throw Error("Métricas indisponíveis");
 }
 export async function acceptMetrics(){
+ const pending=sessionStorage.getItem(key);
+ if(pending){await send(JSON.parse(pending),"forget");sessionStorage.removeItem(key);}
  const s={id:crypto.randomUUID(),...attribution(location.search,location.pathname)};
- await send(s,"visit");sessionStorage.setItem(key,JSON.stringify(s));sessionStorage.setItem(choice,"yes");
+ // Persist the recovery key before sending any event; do not activate until confirmed.
+ sessionStorage.setItem(choice,"no");sessionStorage.setItem(key,JSON.stringify(s));
+ await send(s,"visit");sessionStorage.setItem(choice,"yes");
 }
 export async function declineMetrics(){
  let s:ConsentSession|null=null;try{s=JSON.parse(sessionStorage.getItem(key)??"null");sessionStorage.setItem(choice,"no");}catch{return;}

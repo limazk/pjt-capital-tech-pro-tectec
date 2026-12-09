@@ -2,9 +2,9 @@
 begin;
 insert into public.ct_products(id,title,price_cents,stock,active,demo_only) values('ct-promo-fixture','Promo',3999,6,true,true);
 do $$
-declare k uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); a jsonb; oid uuid; t timestamptz:=clock_timestamp();
+declare actor uuid:=gen_random_uuid(); k uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); a jsonb; oid uuid; t timestamptz:=clock_timestamp();
 begin
- if public.ct_admin_coupon('TEST10',10,'ct-promo-fixture',1,1,true,false)<>'ok' then raise exception 'coupon create'; end if;
+ if public.ct_admin_coupon(actor,'TEST10',10,'ct-promo-fixture',1,1,true,false)<>'ok' then raise exception 'coupon create'; end if;
  if (public.ct_coupon_quote('TEST10','ct-promo-fixture',3999)->>'discountUnitCents')::integer<>399 then raise exception 'quote'; end if;
  if not public.ct_campaign_event(s,'tiktok','bio','visit') or not public.ct_campaign_event(s,'tiktok','bio','cart') then raise exception 'events'; end if;
  if public.ct_marketing_reserve(k,'ct-promo-fixture',2,3999,'delivery',500,'73','TEST10',500,s)->>'code'<>'coupon_changed' then raise exception 'tampered discount'; end if;
@@ -19,6 +19,8 @@ begin
  if not exists(select 1 from public.ct_campaign_orders where order_id=oid and session_id=s) then raise exception 'attribution'; end if;
  perform public.ct_campaign_event(s,'tiktok','bio','forget');
  if exists(select 1 from public.ct_campaign_orders where session_id=s) then raise exception 'withdrawal'; end if;
+ if public.ct_admin_coupon(actor,'TEST10',1,null,1,1,false,true)<>'ok' then raise exception 'pause'; end if;
+ if (select count(*) from public.ct_admin_audit where actor_id=actor and entity_id='TEST10')<>2 then raise exception 'coupon audit'; end if;
  if has_function_privilege('anon','public.ct_marketing_report()','EXECUTE') or has_table_privilege('authenticated','public.ct_campaign_sessions','SELECT') then raise exception 'permission'; end if;
 end $$;
 rollback;
