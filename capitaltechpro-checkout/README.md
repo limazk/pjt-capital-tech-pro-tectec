@@ -29,3 +29,6 @@ Etapa 4: [configuração e limites do painel /admin](db/ADMIN.md). Aplicar 003 a
 
 ## Experiência de compra
 Etapa 5: [carrinho, catálogo, frete e acompanhamento sandbox](db/STOREFRONT.md). Aplicar 004 após 001–003. Checkout separado por SKU; vendas reais bloqueadas.
+
+## Marketing e conversão
+Etapa 6: [campanhas, SEO, cupons e métricas de teste](db/MARKETING.md). Aplicar 005 após 001–004. Vendas reais e indexação bloqueadas.
