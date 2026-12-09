@@ -8,3 +8,5 @@ A rota /pedidos permite consulta por duas credenciais UUID, armazenadas em sessi
 
 Testar npm test, typecheck, build, SQL 001–004 e test_storefront.sql; verificar telas 375/768/1440 px, atualização do carrinho, preço alterado, frete sem regra, estoque insuficiente, reentrada após falha, consulta por chave incorreta e confirmação de pagamento de teste incluindo frete. Não publicar comercialmente.
 Referência: https://www.mercadopago.com.br/developers/pt/docs/checkout-pro-preferences/additional-settings/shipping-cost
+
+O painel administrativo exibe subtotal, frete, total e modalidade separadamente. Um retorno de checkout não representa pagamento confirmado. A retomada de uma tentativa existente usa o mesmo identificador, inclusive se a reserva reduziu o estoque disponível.
